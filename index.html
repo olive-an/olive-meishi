@@ -105,6 +105,25 @@ h3{margin:0 0 6px;font-size:16px}
 .hide{display:none!important}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid #cfd6e8;border-top-color:var(--navy);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
 @keyframes s{to{transform:rotate(360deg)}}
+.camGuide.portrait{left:50%;right:auto;width:54%;aspect-ratio:55/91;transform:translate(-50%,-56%)}
+.camOn #a11yBox{display:none!important}
+.camGuide.good{border:3px solid #6fdc9c}
+#camQuad{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.camTop .cbtn{background:#fff3;color:#fff;font-size:14px;padding:8px 12px;border:1px solid #fff6}
+.camHint{font-size:15px;font-weight:800;text-shadow:0 1px 3px #000}.camHint.warn{color:#ffd27a}.camHint.good{color:#9ff0c3}
+#camShot{width:86px;height:86px}#camShot.back::after{background:#c9a45c}
+.camPrev{position:absolute;inset:0;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));z-index:3;color:#fff;text-align:center}
+.camPrev img{max-width:100%;max-height:50vh;border-radius:8px;background:#fff}
+.camPrev .q{color:#ffd27a;font-weight:800;font-size:14px}
+.camPrev .row{width:100%;max-width:520px}.camPrev .btn{font-size:17px;padding:15px 12px}
+.lowc{background:#fff4d6!important;border-color:#e0a800!important}
+.lowc-note{font-size:12px;color:#8a5a00;font-weight:700;margin-top:4px}
+.dup{border:2px solid #e0a800;background:#fff8e1;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px;line-height:1.6}
+.dup button{margin:6px 6px 0 0;border:0;border-radius:10px;padding:8px 12px;font-weight:800;background:#fff;color:var(--navy)}
+.sides{display:flex;gap:6px;margin:0 0 8px}.sides button{flex:1;border:0;border-radius:10px;padding:9px 6px;font-weight:800;font-size:13px;background:#eef1f8;color:var(--navy)}.sides button.on{background:var(--navy);color:#fff}
+.role{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px;background:#eef1f8;color:var(--navy)}
+table.lg{width:100%;border-collapse:collapse;font-size:12px}table.lg td{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:top}
+.urow{display:flex;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.urow b{flex:1;min-width:6em}.urow select{width:auto;padding:6px 8px;font-size:14px}.urow button{border:0;border-radius:10px;padding:7px 10px;font-weight:800;font-size:13px;background:#eef1f8;color:var(--navy)}
 </style>
 </head>
 <body>
@@ -125,7 +144,8 @@ h3{margin:0 0 6px;font-size:16px}
   <section id="v-add" class="hide">
     <div class="card pad">
       <h3>名刺を撮影して読み込む</h3>
-      <p class="note">名刺の全体が写るように、明るい場所でまっすぐ撮影してください。読み取り後に必ず内容を確認・修正してから保存します。</p>
+      <p class="note">名刺の全体が写るように、明るい場所で撮影してください。四隅を自動で見つけて、傾き・ゆがみ・明るさを直します（直す前の写真も残ります）。表面のあとに裏面も撮れます。読み取った内容は、確認して「登録する」を押すまで正式には保存されません。</p>
+      <p class="note" id="sendNote"></p>
       <input id="cam" type="file" accept="image/*" capture="environment" class="hide">
       <input id="pick" type="file" accept="image/*" multiple class="hide">
       <div class="row">
@@ -151,6 +171,7 @@ h3{margin:0 0 6px;font-size:16px}
       <label>合言葉</label>
       <input id="gasToken" type="password" name="meishi-passphrase" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
       <p class="note" id="tokInfo" style="margin:4px 0 0"></p>
+      <p class="note" id="meBox" style="margin:4px 0 0"></p>
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--text)"><input id="gasShared" type="checkbox" style="width:auto"> 名刺データをスプレッドシートで共有する（写真はGoogleドライブに保存）</label>
       <p class="note">自分のGoogleアカウントに小さなスクリプトを1回設置すると、Claude APIなしで、Googleの文字認識で名刺を読み取れます。設置手順はリポジトリ（olive-an/olive-meishi）の gas/README.md にあります。写真は読み取りのためGoogleに送られます。「共有する」をオンにすると、名刺のデータはあなたのスプレッドシート、写真はドライブに保存され、同じURLと合言葉を入れた人と共有されます。合言葉を知っている人は全員が全名刺を見られます。</p>
       <div class="row"><button class="btn" id="gasSaveBtn">保存</button><button class="btn ghost" id="gasTest">接続テスト</button></div>
@@ -158,6 +179,7 @@ h3{margin:0 0 6px;font-size:16px}
       <button class="btn ghost" id="qrBtn" style="width:100%;margin-top:8px">📱 別の端末に設定を送る（QRコード）</button>
       <div id="gasMsg"></div>
     </div>
+    <div class="card pad hide" id="adminCard" style="margin-bottom:12px"><h3>職員と権限・操作履歴</h3><div id="adminIn"></div></div>
     <div class="card pad" style="margin-bottom:12px">
       <h3>文字の読み取り方法</h3>
       <select id="ocrMode">
@@ -172,6 +194,7 @@ h3{margin:0 0 6px;font-size:16px}
       <label>モデル名</label>
       <input id="model">
       <p class="note">キーなしでも使えます。端末内の読み取りは無料で画像も外に出ませんが、日本語の精度は低めなので、確認と修正が前提です。キーはこの端末のブラウザ内にだけ保存され、読み取り時にAnthropicへ直接送られます。このページ（公開URL）にはキーは含まれません。共用の端末には保存しないでください。名刺画像は読み取りのためAnthropicに送信されます。</p>
+      <div id="consentBox" class="note"></div>
       <button class="btn" id="saveKey">保存</button>
     </div>
     <div class="card pad" style="margin-bottom:12px">
@@ -218,11 +241,13 @@ h3{margin:0 0 6px;font-size:16px}
 <div id="toast"></div>
 <div class="camBox hide" id="camBox">
   <video id="camV" playsinline muted autoplay></video>
-  <div class="camGuide"></div>
-  <div class="camTop"><span id="camCnt">0枚</span><button id="camAuto" aria-pressed="false">自動撮影：切</button><button id="camClose">完了</button></div>
+  <canvas id="camQuad"></canvas>
+  <div class="camGuide" id="camGuide"></div>
+  <div class="camTop"><span id="camCnt">0枚</span><button id="camOri" class="cbtn">枠：横</button><button id="camAuto" aria-pressed="false">自動撮影：切</button><button id="camClose">完了</button></div>
   <div class="camHint" id="camHint">名刺を枠に合わせて、シャッターを押します</div>
   <div class="camBottom"><div id="camThumbs"></div><button id="camShot" aria-label="撮影"></button></div>
   <div id="camFlash"></div>
+  <div class="camPrev hide" id="camPrev"></div>
 </div>
 <nav>
   <button data-v="list" class="on"><b>📋</b>一覧</button>
@@ -231,9 +256,10 @@ h3{margin:0 0 6px;font-size:16px}
 </nav>
 
 <script src="qrcode-generator.js"></script>
+<script src="scan.js"></script>
 <script>
 "use strict";
-var FIELDS=[["company","会社名"],["department","部署"],["title","役職"],["name","氏名"],["kana","ふりがな"],["postal","郵便番号"],["address","住所"],["tel","電話番号"],["fax","FAX"],["mobile","携帯電話"],["email","メールアドレス"],["url","URL"],["memo","メモ"]];
+var FIELDS=[["company","会社名"],["department","部署"],["title","役職"],["name","氏名"],["kana","ふりがな"],["postal","郵便番号"],["address","住所"],["tel","電話番号"],["fax","FAX"],["mobile","携帯電話"],["email","メールアドレス"],["url","URL"],["qr","QRコード"],["memo","メモ"]];
 var DEF_CATS=["取引先","協力業者","行政","金融機関","その他"];
 var $=function(id){return document.getElementById(id)};
 var cards=[],view="list",cat="すべて";
@@ -262,6 +288,44 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function show(id,on){$(id).classList.toggle("show",on)}
 function msg(id,type,text){$(id).innerHTML=text?'<div class="msg '+type+'">'+text+'</div>':""}
 
+/* ---------- 外部に送る前の同意 ---------- */
+var SEND_TO={gas:"名刺用のGoogleアカウント（設置したアカウントのGoogle文字認識）",claude:"Anthropic社（Claude API）"};
+function ensureConsent(){
+  var m=pickMethod();if(m!=="gas"&&m!=="claude")return true;
+  if(lsGet("m_consent_"+m,""))return true;
+  var ok=confirm("名刺の文字を読み取るため、名刺の写真を\n「"+SEND_TO[m]+"」\nへ送ります。\n名刺は取引先の個人情報です。送ってよいですか？\n\nOK：送って読み取る\nキャンセル：送らずに、この端末の中だけで読み取る（精度は低め）");
+  if(ok)lsSet("m_consent_"+m,String(Date.now()));
+  else{lsSet("m_ocr","local");toast("この端末の中だけで読み取ります")}
+  sendNote();return true;
+}
+function sendNote(){
+  var m=pickMethod(),el=$("sendNote");if(!el)return;
+  el.textContent=m==="gas"||m==="claude"?"🔒 文字の読み取りの送り先："+SEND_TO[m]+(lsGet("m_consent_"+m,"")?"（同意済み）":"（はじめて撮るときに確認します）"):
+    m==="local"?"🔒 写真は外に送らず、この端末の中で読み取ります（精度は低め）":m==="none"?"🔒 文字の読み取りはしません（手入力）":"";
+}
+/* ---------- 権限（共有しているときは、サーバーが職員ごとの権限で止めます。画面はその目安） ---------- */
+var ROLE_LV={viewer:1,register:2,editor:3,admin:4},ROLE_JA={viewer:"閲覧のみ",register:"登録",editor:"編集",admin:"管理者"};
+function me(){try{return JSON.parse(lsGet("m_me","null"))}catch(e){return null}}
+function lv(){if(!shared())return 4;var m=me();return m?(ROLE_LV[m.role]||1):4}
+function canAdd(){return lv()>=2}
+function canEdit(c){if(!shared()||!c.synced)return true;var m=me();return lv()>=3||(lv()===2&&!!m&&c.createdBy===m.id)}
+function canDel(c){if(!shared()||!c.synced)return true;return lv()>=4}
+function setMe(m){if(m)lsSet("m_me",JSON.stringify(m));applyRole()}
+function refreshMe(){
+  if(!lsGet("m_gasUrl","")||!lsGet("m_gasToken",""))return Promise.resolve();
+  return gasCall({action:"whoami"}).then(function(j){setMe(j.me)}).catch(function(e){
+    if(/不明な操作/.test(e.message))setMe({legacy:1,role:"admin",name:""});
+  });
+}
+function applyRole(){
+  var nb=document.querySelector('nav button[data-v="add"]');if(nb)nb.style.display=canAdd()?"":"none";
+  if(view==="add"&&!canAdd())go("list");
+  var m=me(),box=$("meBox");
+  if(box)box.innerHTML=!lsGet("m_gasToken","")?"":m&&m.legacy?'⚠ スクリプトが古い版です。職員ごとの権限と操作履歴を使うには、gas/Code.gs を新しくして「新バージョン」でデプロイしてください。':
+    m?'あなた：<b>'+esc(m.name||"")+'</b>　<span class="role">'+esc(m.roleJa||ROLE_JA[m.role]||"")+'</span>':"";
+  adminRender();
+}
+
 /* ---------- 画面切替 ---------- */
 function go(v){
   view=v;
@@ -269,6 +333,7 @@ function go(v){
   document.querySelectorAll("nav button").forEach(function(b){b.classList.toggle("on",b.dataset.v===v)});
   if(v==="list")render();
   if(v==="set")loadSettings();
+  if(v==="add")sendNote();
   window.scrollTo(0,0);
 }
 document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){go(b.dataset.v)}});
@@ -370,8 +435,10 @@ function openDetail(id){
     row("📍",[c.postal&&"〒"+c.postal,c.address].filter(Boolean).join(" "),c.address?"map":"")+
     row("🖨",c.fax,"copy",'<small>FAX</small>')+row("🌐",c.url,"url")+
     row("🏷",c.category)+row("👤",c.registrant&&"登録者："+c.registrant)+row("📝",c.memo)+'</div>'+
-    '<div id="picBox">'+(c.image?'<img class="pic" src="'+c.image+'" alt="名刺画像">':(c.imageFileId?'<p class="note">写真を読み込み中…</p>':''))+'</div>'+
-    '<div class="row" style="margin-top:16px"><button class="btn" id="de">編集</button><button class="btn danger" id="dd">削除</button></div>';
+    (c.qr?'<div class="card pad" style="margin-top:10px;font-size:13px;word-break:break-all"><b>QRコード</b><br>'+esc(c.qr).replace(/\n/g,"<br>")+'</div>':'')+
+    '<div id="picBox" style="margin-top:14px"></div>'+
+    '<div class="row" style="margin-top:16px">'+(canEdit(c)?'<button class="btn" id="de">編集</button>':'')+(canDel(c)?'<button class="btn danger" id="dd">削除</button>':'')+'</div>'+
+    (!canEdit(c)||!canDel(c)?'<p class="note">'+(canEdit(c)?'削除は管理者だけができます。':'この名刺を直す権限がありません（'+esc((me()&&ROLE_JA[me().role])||"")+'）。')+'</p>':'');
   $("dx").onclick=function(){show("detail",false)};
   if($("bCall"))$("bCall").onclick=function(){
     if(phones.length===1)callNum(phones[0][1]);
@@ -386,14 +453,9 @@ function openDetail(id){
     else if(a==="url")window.open(/^https?:/.test(v)?v:"https://"+v,"_blank","noopener");
     else if(a==="map")window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c.address),"_blank","noopener");
   }});
-  if(!c.image&&c.imageFileId&&shared()){
-    gasCall({action:"image",fileId:c.imageFileId}).then(function(j){
-      c.image=j.image;dbPut(c);
-      if($("picBox"))$("picBox").innerHTML='<img class="pic" src="'+j.image+'" alt="名刺画像">';
-    }).catch(function(e){if($("picBox"))$("picBox").innerHTML='<p class="note">写真を読み込めません：'+esc(e.message)+'</p>'});
-  }
-  $("de").onclick=function(){show("detail",false);openEdit(c,false)};
-  $("dd").onclick=function(){
+  sideViewer($("picBox"),c,["f","b","o"]);
+  if($("de"))$("de").onclick=function(){show("detail",false);openEdit(c,false)};
+  if($("dd"))$("dd").onclick=function(){
     if(!confirm("この名刺を削除します。よろしいですか？"+(shared()&&c.synced?"\n共有しているので、みんなの一覧からも消えます。":"")))return;
     var del=shared()&&c.synced?gasCall({action:"delete",id:c.id}):Promise.resolve();
     del.then(function(){return dbDel(c.id)}).then(reload).then(function(){show("detail",false)}).catch(function(e){alert("削除できませんでした："+e.message)});
@@ -427,8 +489,8 @@ function wireCheck(root){
 var GAS_RE=/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_\-]+\/exec$/;
 function b64u(str){return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 function unb64u(t){t=t.replace(/-/g,"+").replace(/_/g,"/");while(t.length%4)t+="=";return decodeURIComponent(escape(atob(t)))}
-function setupLink(){
-  var o={u:lsGet("m_gasUrl",""),t:lsGet("m_gasToken",""),s:lsGet("m_shared","0")==="1"?1:0};
+function setupLink(tok){
+  var o={u:lsGet("m_gasUrl",""),t:tok||lsGet("m_gasToken",""),s:tok?1:(lsGet("m_shared","0")==="1"?1:0)};
   return location.href.split("#")[0]+"#setup="+b64u(JSON.stringify(o));
 }
 var qrTimer=null;
@@ -456,7 +518,7 @@ function applySetupFromHash(){
   try{o=JSON.parse(unb64u(m[1]))}catch(e){alert("設定のリンクを読めません。もう一度、QRコードを作ってください。");return}
   if(!o||typeof o.u!=="string"||typeof o.t!=="string"||!GAS_RE.test(o.u)||o.t.length<4||o.t.length>200){alert("設定の内容が正しくありません。もう一度、QRコードを作ってください。");return}
   if(!confirm("この端末に、名刺アプリの設定を入れます。\n\n読み取りと共有の送り先：\n"+o.u.slice(0,46)+"…"+o.u.slice(-14)+"\n\n自分で作ったQRコードでないときは、「キャンセル」を押してください。"))return;
-  lsSet("m_gasUrl",o.u);lsSet("m_gasToken",o.t);lsSet("m_shared",o.s?"1":"0");
+  lsSet("m_gasUrl",o.u);lsSet("m_gasToken",o.t);lsSet("m_shared",o.s?"1":"0");localStorage.removeItem("m_me");
   go("set");loadSettings();toast("設定を入れました");
   $("gasTest").onclick();
 }
@@ -510,25 +572,123 @@ function wireZip(root){
   if(zip.value&&!addr.value.trim())run();
 }
 
+/* ---------- 写真（表面・裏面・直す前） ---------- */
+var SIDE={f:["image","imageFileId","表面"],b:["imageBack","imageBackFileId","裏面"],o:["orig","origFileId","直す前の写真"]};
+function hasSide(c,k){return !!(c[SIDE[k][0]]||c[SIDE[k][1]])}
+function loadSide(c,k){
+  var a=SIDE[k];
+  if(c[a[0]])return Promise.resolve(c[a[0]]);
+  if(c[a[1]]&&shared())return gasCall({action:"image",fileId:c[a[1]],cardId:c.id,side:a[2]}).then(function(j){c[a[0]]=j.image;dbPut(c);return j.image});
+  return Promise.resolve(null);
+}
+function sideViewer(box,c,keys){
+  keys=keys.filter(function(k){return hasSide(c,k)});
+  if(!keys.length){box.innerHTML="";return}
+  box.innerHTML=(keys.length>1?'<div class="sides">'+keys.map(function(k,i){return '<button data-s="'+k+'"'+(i?'':' class="on"')+'>'+SIDE[k][2]+'</button>'}).join("")+'</div>':'')+'<div class="sv"></div>';
+  var sv=box.querySelector(".sv");
+  function showK(k){
+    box.querySelectorAll(".sides button").forEach(function(b){b.classList.toggle("on",b.dataset.s===k)});
+    sv.innerHTML='<p class="note">写真を読み込み中…</p>';
+    loadSide(c,k).then(function(u){sv.innerHTML=u?'<img class="pic" src="'+u+'" alt="名刺の'+SIDE[k][2]+'" style="margin-top:0;max-height:40vh;object-fit:contain">':'<p class="note">写真はありません</p>'})
+      .catch(function(e){sv.innerHTML='<p class="note">写真を読み込めません：'+esc(e.message)+'</p>'});
+  }
+  box.querySelectorAll(".sides button").forEach(function(b){b.onclick=function(){showK(b.dataset.s)}});
+  showK(keys[0]);
+}
+/* ---------- 同じ人・同じ会社の重複 ---------- */
+function normCo(s){return String(s||"").normalize("NFKC").replace(/株式会社|有限会社|合同会社|一般社団法人|一般財団法人|公益社団法人|社会福祉法人|医療法人(社団|財団)?|特定非営利活動法人|NPO法人|\(株\)|㈱|\(有\)|㈲|\s/g,"").toLowerCase()}
+function digits(s){return String(s||"").replace(/\D/g,"")}
+function normName(s){return String(s||"").normalize("NFKC").replace(/\s/g,"")}
+function findDups(c){
+  var person=[],company=[];
+  cards.forEach(function(x){
+    if(x.draft||x.id===c.id)return;
+    var nm=normName(c.name)&&normName(c.name)===normName(x.name);
+    var same=(c.email&&x.email&&c.email.toLowerCase()===x.email.toLowerCase())||(digits(c.mobile).length>=10&&digits(c.mobile)===digits(x.mobile))||
+      (nm&&(normCo(c.company)===normCo(x.company)||(digits(c.tel).length>=9&&digits(c.tel)===digits(x.tel))));
+    if(same)person.push(x);else if(normCo(c.company)&&normCo(c.company)===normCo(x.company))company.push(x);
+  });
+  return {person:person,company:company};
+}
+function dupHtml(d){
+  var h="";
+  if(d.person.length)h+='<div class="dup"><b>⚠ 同じ人の名刺が、もう登録されています</b><br>'+d.person.slice(0,3).map(function(x){return esc([x.company,x.name].filter(Boolean).join("　"))+(x.created?'（'+new Date(Number(x.created)).toLocaleDateString("ja-JP")+'登録）':'')}).join("<br>")+
+    '<br><button data-dup="p">登録済みの内容を見る</button></div>';
+  else if(d.company.length)h+='<div class="dup" style="border-color:#c9d3e6;background:#f4f7fc"><b>同じ会社の名刺が '+d.company.length+'件 あります</b><br>'+d.company.slice(0,3).map(function(x){return esc(x.name||"（氏名なし）")+(x.department?'（'+esc(x.department)+'）':'')}).join("、")+'<br><button data-dup="c">見る</button></div>';
+  return h;
+}
+function dupShow(list){
+  openPick("登録済みの名刺",list.slice(0,6).map(function(x){return {label:[x.company,x.department,x.title,x.name,x.tel||x.mobile,x.email].filter(Boolean).join(" / "),fn:function(){}}}));
+}
+/* ---------- 読み取りに自信がない項目（黄色で知らせる） ---------- */
+function cmpN(s){return String(s||"").normalize("NFKC").replace(/[\s\-‐ー−()（）]/g,"").toLowerCase()}
+function lowReasons(c){
+  var r={};
+  if(c.method==="local")FIELDS.forEach(function(f){if(c[f[0]]&&f[0]!=="memo"&&f[0]!=="qr")r[f[0]]="端末内の読み取りは精度が低めです。見比べてください"});
+  FIELDS.forEach(function(f){if(/[?？□■�|｜]/.test(c[f[0]]||""))r[f[0]]="読めなかった文字がまじっています"});
+  ["tel","fax","mobile","postal"].forEach(function(k){if(/[A-Za-z]/.test(c[k]||""))r[k]="数字と英字（0とO、1とl など）の見まちがいかもしれません"});
+  Object.keys(CHECKS).forEach(function(k){var v=String(c[k]||"").normalize("NFKC").replace(/\s+/g,"");if(v&&!CHECKS[k][0].test(v)&&!r[k])r[k]=""});
+  if(!c.name)r.name="氏名が読み取れていません";
+  if(!c.company)r.company="会社名が読み取れていません";
+  if(c.name&&(normName(c.name).length>10||/\d/.test(c.name)))r.name="氏名としては長い、または数字がまじっています";
+  if(c.qr){var d=Scan.parseQR(c.qr);Object.keys(d).forEach(function(k){if(c[k]&&cmpN(c[k])!==cmpN(d[k]))r[k]="QRコードの内容（"+d[k]+"）と違います"})}
+  return r;
+}
+function markLow(root,r){
+  Object.keys(r).forEach(function(k){
+    var el=root.querySelector('[data-k="'+k+'"]');if(!el)return;
+    el.classList.add("lowc");var n=null;
+    if(r[k]){n=document.createElement("div");n.className="lowc-note";n.textContent="⚠ "+r[k];el.parentNode.insertBefore(n,el.nextSibling)}
+    el.addEventListener("input",function once(){el.classList.remove("lowc");if(n)n.remove();el.removeEventListener("input",once)});
+  });
+}
 function openEdit(c,isNew,note){
   var regs=getRegs(),cats=getCats();
   var h='<button class="x" id="ex">×</button><h2>'+(isNew?"内容の確認":"名刺の編集")+'</h2>';
   if(note)h+=note;
-  if(c.image)h+='<img class="pic" src="'+c.image+'" alt="名刺画像" style="margin:0 0 12px;max-height:38vh;object-fit:contain">';
+  var low=isNew&&c.draft&&c.method?lowReasons(c):{},pendBack;
+  h+='<div id="dupBox"></div><div id="imgBlk"></div>';
+  if(c.warn&&c.warn.length)h+='<div class="note" style="color:#8a5a00;font-weight:700;margin:0 0 8px">⚠ 撮影：'+esc(c.warn.join("・"))+'</div>';
+  if(Object.keys(low).length)h+='<div class="msg info" style="margin-top:0">黄色の欄は、読み取りに自信がない所です。名刺と見比べて直してください（直すと黄色が消えます）。</div>';
   if(c.raw)h+='<details class="note" style="margin:0 0 12px"><summary style="cursor:pointer;font-weight:700">読み取った文字（原文）を見る</summary><pre style="white-space:pre-wrap;word-break:break-all;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;margin:6px 0 0">'+esc(c.raw)+'</pre></details>';
   h+='<div class="card pad">';
   FIELDS.forEach(function(f){
     var k=f[0];
-    h+='<label>'+f[1]+'</label>'+(k==="memo"||k==="address"?'<textarea data-k="'+k+'">'+esc(c[k])+'</textarea>':'<input data-k="'+k+'" value="'+esc(c[k])+'">');
+    h+='<label>'+f[1]+'</label>'+(k==="memo"||k==="address"||k==="qr"?'<textarea data-k="'+k+'">'+esc(c[k])+'</textarea>':'<input data-k="'+k+'" value="'+esc(c[k])+'">');
   });
   h+='<label>分類</label><select data-k="category">'+cats.map(function(n){return '<option'+(c.category===n?" selected":"")+'>'+esc(n)+'</option>'}).join("")+'</select>';
-  h+='<label>登録者</label><input data-k="registrant" list="regList" value="'+esc(c.registrant||lsGet("m_lastReg",""))+'"><datalist id="regList">'+regs.map(function(r){return '<option value="'+esc(r)+'">'}).join("")+'</datalist>';
+  h+='<label>登録者</label><input data-k="registrant" list="regList" value="'+esc(c.registrant||(shared()&&me()&&me().name)||lsGet("m_lastReg",""))+'"><datalist id="regList">'+regs.map(function(r){return '<option value="'+esc(r)+'">'}).join("")+'</datalist>';
   var needChk=!!(isNew&&c.draft&&c.method&&c.method!=="none");
   h+='</div>'+(needChk?'<label style="display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:800;color:var(--text);margin:14px 0 0"><input id="chk" type="checkbox" style="width:22px;height:22px;flex:none"> 名刺の写真と見比べて、会社名・氏名・電話・メールを確認しました</label>':'')+
-     '<div class="row" style="margin-top:16px"><button class="btn gold" id="es">保存</button><button class="btn ghost" id="ec">'+(editDone&&QN>1?"スキップ":"キャンセル")+'</button></div>'+(editDone&&QN>1?'<button class="btn danger pk" id="eq">ここで取り込みをやめる</button>':'');
+     '<div class="row" style="margin-top:16px"><button class="btn gold" id="es">'+(c.draft?"登録する":"保存")+'</button><button class="btn ghost" id="ec">'+(editDone&&QN>1?"スキップ":"キャンセル")+'</button></div>'+(editDone&&QN>1?'<button class="btn danger pk" id="eq">ここで取り込みをやめる</button>':'');
   $("editIn").innerHTML=h;
   wireZip($("editIn"));
   wireCheck($("editIn"));
+  markLow($("editIn"),low);
+  // 写真（表面・裏面・直す前）と、裏面の追加・差し替え・取り外し
+  function imgBlk(){
+    var view={image:c.image,imageFileId:c.imageFileId,orig:c.orig,origFileId:c.origFileId,id:c.id,
+      imageBack:pendBack===undefined?c.imageBack:pendBack,imageBackFileId:pendBack===undefined?c.imageBackFileId:""};
+    var hb=!!(view.imageBack||view.imageBackFileId);
+    var b=$("imgBlk");b.innerHTML='<div id="sideV"></div>'+(canEdit(c)?'<div class="row" style="margin:8px 0 12px"><button class="btn ghost" id="bkAdd">'+(hb?"裏面を撮り直す":"＋ 裏面を追加")+'</button>'+(hb?'<button class="btn ghost" id="bkDel">裏面を外す</button>':'')+'</div><input type="file" accept="image/*" capture="environment" id="bkFile" class="hide">':'');
+    sideViewer($("sideV"),view,["f","b","o"]);
+    if(!$("bkAdd"))return;
+    $("bkAdd").onclick=function(){$("bkFile").click()};
+    $("bkFile").onchange=function(e){var f=e.target.files[0];e.target.value="";if(!f)return;
+      loadImg(f).then(function(im){var P=processImage(im);pendBack=scale(P.fixed,1400,0.8);imgBlk();
+        Scan.readQR(P.base).then(function(t){if(!t)return;var q=$("editIn").querySelector('[data-k="qr"]');if(q&&q.value.indexOf(t)<0)q.value=q.value?q.value+"\n"+t:t;
+          var d=Scan.parseQR(t);Object.keys(d).forEach(function(k){var el=$("editIn").querySelector('[data-k="'+k+'"]');if(el&&!el.value.trim())el.value=d[k]});toast("裏面のQRコードを読み取りました")});
+      }).catch(function(x){alert("写真を開けませんでした："+x.message)});
+    };
+    if($("bkDel"))$("bkDel").onclick=function(){pendBack=null;imgBlk()};
+  }
+  imgBlk();
+  // 重複の確認（入力を直すたびに見直す）
+  function formCard(){var o={id:c.id};$("editIn").querySelectorAll("[data-k]").forEach(function(e){o[e.dataset.k]=e.value.trim()});return o}
+  function dupRun(){var d=findDups(formCard());$("dupBox").innerHTML=dupHtml(d);
+    $("dupBox").querySelectorAll("[data-dup]").forEach(function(b){b.onclick=function(){dupShow(b.dataset.dup==="p"?d.person:d.company)}});return d}
+  dupRun();
+  ["name","company","email","mobile","tel"].forEach(function(k){var el=$("editIn").querySelector('[data-k="'+k+'"]');if(el)el.addEventListener("change",dupRun)});
   if(needChk){$("es").disabled=true;$("chk").onchange=function(){$("es").disabled=!this.checked}}
   $("ex").onclick=$("ec").onclick=function(){finishEdit(false)};
   if($("eq"))$("eq").onclick=function(){editDone=null;QN=0;show("edit",false);reload().then(function(){go("list")})};
@@ -539,10 +699,15 @@ function openEdit(c,isNew,note){
       c[e.dataset.k]=v;
     });
     if(!c.company&&!c.name){alert("会社名か氏名のどちらかは入力してください。");return}
+    if(isNew&&findDups(c).person.length&&!confirm("同じ人の名刺が、もう登録されています。\nそれでも新しく登録しますか？"))return;
+    if(pendBack!==undefined){
+      if(pendBack){c.imageBack=pendBack;c.thumbBack=null;delete c.imageBackFileId;delete c.removeBack}
+      else{delete c.imageBack;delete c.thumbBack;if(c.imageBackFileId)c.removeBack=1;delete c.imageBackFileId}
+    }
     if(c.registrant)lsSet("m_lastReg",c.registrant);
     if(c.registrant&&getRegs().indexOf(c.registrant)<0){var r=getRegs();r.push(c.registrant);lsSet("m_regs",JSON.stringify(r))}
     if(!c.created)c.created=Date.now();
-    delete c.draft;delete c.status;delete c.err;delete c.raw;
+    delete c.draft;delete c.status;delete c.err;delete c.raw;delete c.warn;
     var btn=$("es");
     if(shared()){
       btn.disabled=true;btn.textContent="共有に保存中…";
@@ -583,26 +748,72 @@ function autoCrop(src){
     return k;
   }catch(e){return src}
 }
+/* ---------- 画像の自動補正（四隅 → ゆがみ補正 → 明るさ・文字くっきり）。すべて端末の中で行います ---------- */
+function toCanvas(src,max){
+  var w=src.naturalWidth||src.videoWidth||src.width,h=src.naturalHeight||src.videoHeight||src.height,r=Math.min(1,(max||2000)/Math.max(w,h));
+  var k=document.createElement("canvas");k.width=Math.round(w*r);k.height=Math.round(h*r);k.getContext("2d").drawImage(src,0,0,k.width,k.height);return k;
+}
+function processImage(src){
+  var base=toCanvas(src,2000),q=null,quad=null,out=null,fixed;
+  try{q=Scan.quality(base)}catch(e){}
+  try{quad=Scan.detectQuad(base)}catch(e){}
+  if(quad){try{out=Scan.warp(base,quad,1600)}catch(e){out=null}}
+  if(!out)out=toCanvas(autoCrop(base),1600);
+  try{fixed=Scan.enhance(out)}catch(e){fixed=out}
+  return {base:base,fixed:fixed,quad:!!quad,q:q,warn:qualityWarn(q,!!quad)};
+}
+function qualityWarn(q,quad){
+  var w=[];if(!q)return w;
+  if(q.luma<70)w.push("暗い写真です");
+  if(q.over>0.06)w.push("光が反射して白くなっている所があります");
+  if(q.sharp<15)w.push("ぼやけています（ピント・手ブレ）");
+  if(!quad)w.push("名刺の四隅を見つけられませんでした（切り抜きで直せます）");
+  return w;
+}
+// QRコードの内容を、空いている項目にだけ入れる（読み取った文字は上書きしない）
+function applyQR(c){
+  if(!c.qr)return;
+  var d=Scan.parseQR(c.qr);
+  Object.keys(d).forEach(function(k){if(!c[k])c[k]=d[k]});
+}
+function scanQR(c,src){
+  return Scan.readQR(src).then(function(t){
+    if(!t||c.qr===t)return;
+    c.qr=c.qr&&c.qr.indexOf(t)<0?c.qr+"\n"+t:t;applyQR(c);return dbPut(c).then(renderInbox);
+  }).catch(function(){});
+}
 function enqueue(src){
-  src=autoCrop(src);
   // src：Image か canvas（width/height を持つもの）
+  var P=processImage(src);
   var c=blank();c.draft=1;c.status="wait";c.created=Date.now();
-  c.image=scale(src,1400,0.75);c.thumb=scale(src,200,0.6);
+  c.image=scale(P.fixed,1400,0.8);c.thumb=scale(P.fixed,200,0.6);
+  c.orig=scale(P.base,1400,0.7);c.warn=P.warn;
   var method=pickMethod();
   cards.push(c);
+  scanQR(c,P.base);
   if(method==="none"||method==="setup"){c.status="done";dbPut(c);renderInbox();return c}
-  BIG[c.id]=scale(src,1600,0.8);
+  BIG[c.id]=scale(P.fixed,1600,0.85);
   dbPut(c);QUEUE.push(c.id);renderInbox();pump();
   return c;
 }
+// 裏面をつける（文字の読み取りはせず、QRコードだけ読む）
+function attachBack(c,src){
+  var P=processImage(src);
+  c.imageBack=scale(P.fixed,1400,0.8);c.thumbBack=scale(P.fixed,200,0.6);delete c.imageBackFileId;delete c.removeBack;
+  scanQR(c,P.base);
+  return dbPut(c).then(renderInbox).then(function(){return c});
+}
 setInterval(function(){document.querySelectorAll('.tk').forEach(function(e){e.textContent=Math.round((Date.now()-(+e.dataset.t0))/1000)})},1000);
-function rotateDraft(c){
-  return loadDataUrl(c.image).then(function(im){
+function rot90(u){
+  return loadDataUrl(u).then(function(im){
     var k=document.createElement("canvas");k.width=im.height;k.height=im.width;
-    var x=k.getContext("2d");x.translate(k.width,0);x.rotate(Math.PI/2);x.drawImage(im,0,0);
-    c.image=k.toDataURL("image/jpeg",0.75);
-    c.thumb=scale(k,200,0.6);
-    BIG[c.id]=scale(k,1600,0.8);
+    var x=k.getContext("2d");x.translate(k.width,0);x.rotate(Math.PI/2);x.drawImage(im,0,0);return k;
+  });
+}
+function rotateDraft(c){
+  return rot90(c.image).then(function(k){
+    c.image=k.toDataURL("image/jpeg",0.8);c.thumb=scale(k,200,0.6);BIG[c.id]=scale(k,1600,0.85);
+    return c.orig?rot90(c.orig).then(function(o){c.orig=o.toDataURL("image/jpeg",0.7)}):null;
   });
 }
 function autoBox(im){
@@ -624,9 +835,9 @@ function autoBox(im){
 function closeCrop(){$("cropIn").innerHTML="";show("cropSheet",false)}
 function openCrop(id){
   var c=cards.filter(function(x){return x.id===id})[0];if(!c||!c.image)return;
-  loadDataUrl(c.image).then(function(im){
+  loadDataUrl(c.orig||c.image).then(function(im){
     var B=autoBox(im);
-    $("cropIn").innerHTML='<button class="x" id="cx">×</button><h2>名刺の部分だけに切り抜く</h2>'+
+    $("cropIn").innerHTML='<button class="x" id="cx">×</button><h2>名刺の部分だけに切り抜く</h2>'+(c.orig?'<p class="note">撮ったままの写真（直す前）から切り抜きます。</p>':'')+''+
       '<p class="note">金色の枠が、残す範囲です。四隅の丸をドラッグして、名刺の端に合わせてください。切り抜いたあと、自動で読み取り直します。文字が枠からはみ出さないようにしてください。</p>'+
       '<div class="cb" id="cb"><img id="ci" src="'+c.image+'" alt=""><div class="cr" id="cr"></div>'+
       ["a","b","c","d"].map(function(k){return '<div class="hd" data-k="'+k+'"></div>'}).join("")+'</div>'+
@@ -654,7 +865,8 @@ function openCrop(id){
     $("cgo").onclick=function(){
       var sx=Math.round(B[0]*im.width),sy=Math.round(B[1]*im.height),sw=Math.round((B[2]-B[0])*im.width),sh=Math.round((B[3]-B[1])*im.height);
       var k=document.createElement("canvas");k.width=sw;k.height=sh;k.getContext("2d").drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
-      c.image=scale(k,1400,0.75);c.thumb=scale(k,200,0.6);BIG[c.id]=scale(k,1600,0.8);
+      try{k=Scan.enhance(k)}catch(x){}
+      c.image=scale(k,1400,0.8);c.thumb=scale(k,200,0.6);BIG[c.id]=scale(k,1600,0.85);c.warn=(c.warn||[]).filter(function(w){return w.indexOf("四隅")<0});
       c.status="wait";delete c.err;delete c.sec;c.t0=0;
       closeCrop();
       dbPut(c).then(function(){QUEUE.push(id);renderInbox();pump()});
@@ -665,17 +877,19 @@ function openCrop(id){
 function pump(){while(RUNNING<maxPar()&&QUEUE.length)runJob(QUEUE.shift())}
 function runJob(id){
   var c=cards.filter(function(x){return x.id===id})[0];if(!c||!c.draft)return;
-  var method=pickMethod(),big=BIG[id]||c.image,p;RUNNING++;c.t0=Date.now();c.kb=Math.round(big.length*0.75/1024);
+  var method=pickMethod(),big=BIG[id]||c.image,p;RUNNING++;
+  if((method==="gas"||method==="claude")&&!lsGet("m_consent_"+method,""))method="local";   // 送ってよいか確かめていないときは、外に送らないc.t0=Date.now();c.kb=Math.round(big.length*0.75/1024);
   var gasOk=lsGet("m_gasUrl","")&&lsGet("m_gasToken","");
   if(method==="gas")p=ocrGas(big);
   else if(method==="claude")p=ocr(big,lsGet("m_key","")).catch(function(e){
-    if(lsGet("m_ocr","auto")==="auto"&&gasOk){method="gas";return ocrGas(big)}   // AIが使えないときは、Googleの読み取りに切り替える
+    if(lsGet("m_ocr","auto")==="auto"&&gasOk&&lsGet("m_consent_gas","")){method="gas";return ocrGas(big)}   // AIが使えないときは、Googleの読み取りに切り替える（同意があるときだけ）
     throw e;
   });
   else p=loadDataUrl(big).then(ocrLocal);
   p.then(function(d){
-    FIELDS.forEach(function(f){if(d[f[0]])c[f[0]]=String(d[f[0]])});
+    FIELDS.forEach(function(f){if(f[0]!=="qr"&&d[f[0]])c[f[0]]=String(d[f[0]])});
     if(d._raw)c.raw=String(d._raw).slice(0,3000);
+    applyQR(c);
     c.status="done";c.method=method;delete c.err;c.sec=Math.round((Date.now()-c.t0)/100)/10;
   }).catch(function(e){c.sec=Math.round((Date.now()-c.t0)/100)/10;c.status="fail";c.err=e&&e.message?e.message:String(e)})
   .then(function(){delete BIG[id];RUNNING--;return dbPut(c)})
@@ -701,6 +915,8 @@ function renderInbox(){
     list.map(function(c){
       var st=c.status==="wait"?'<span>'+(c.t0?'読み取り中… <b class="tk" data-t0="'+c.t0+'">'+Math.round((Date.now()-c.t0)/1000)+'</b>秒（写真 '+(c.kb||0)+'KB）':'順番待ち…')+'</span>':c.status==="fail"?'<span class="ng">失敗：'+esc((c.err||"").slice(0,40))+'</span>':c.method==="local"?'<span class="ng">端末内の読み取り（精度が低い）。必ず見比べてください</span>':'<span class="ok">'+(c.method==="gas"?"Google読み取り済み。":c.method==="claude"?"AI読み取り済み。":"")+(c.sec!=null?c.sec+'秒。':'')+'名刺と見比べて確認してください</span>';
       var ttl=c.company||c.name||(c.status==="wait"?"（読み取り中）":"（内容なし）");
+      if(c.warn&&c.warn.length)st+='<br><span class="ng">⚠ '+esc(c.warn.join("・"))+'</span>';
+      if(c.imageBack)st+='<br><span>裏面あり</span>';if(c.qr)st+='<br><span>QRコードあり</span>';
       return '<div class="dr" data-id="'+c.id+'"><img src="'+c.thumb+'" alt=""><div class="t"><b>'+esc(ttl)+'</b>'+st+'</div>'+
         (((c.status==="done"&&c.method)||c.status==="fail")&&c.image?'<button data-a="rot" aria-label="写真を右に90度回す">↻回す</button><button data-a="crop">✂切り抜き</button>':'')+(c.status==="done"?'<button class="go" data-a="open">確認</button>'+(c.method?'<button data-a="retry">再読取</button>':''):c.status==="fail"?'<button data-a="retry">再読み取り</button><button data-a="open">手入力</button>':'')+
         '<button data-a="del" aria-label="削除">✕</button></div>';
@@ -733,6 +949,7 @@ function openNextDraft(after){
 }
 function importFiles(files){
   if(!checkReady())return;
+  ensureConsent();
   var list=Array.prototype.slice.call(files).filter(function(f){return /^image\//.test(f.type)||/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name)});
   if(!list.length){msg("addMsg","err","画像ファイルが選ばれていません。");return}
   msg("addMsg","info",'<span class="spin"></span>'+list.length+"枚を取り込んでいます…");
@@ -747,82 +964,163 @@ function importFiles(files){
 }
 
 /* ---------- 連続撮影（カメラを開いたまま） ---------- */
-var camStream=null,camN=0;
+var camStream=null,camN=0,CAM_BACK=null,CAM_T=null,LIVE={good:false,bad:"",quad:null,sharp:[]},CAM_TICK=0;
 function openCam(){
   if(!checkReady())return;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("cam").click();return}
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(st){
-    camStream=st;var v=$("camV");v.srcObject=st;var pl=v.play();if(pl&&pl.catch)pl.catch(function(){});
-    camN=0;$("camCnt").textContent="0枚";$("camThumbs").innerHTML="";
-    $("camBox").classList.remove("hide");document.body.style.overflow="hidden";
-  }).catch(function(e){alert("カメラを開けません："+(e&&e.message?e.message:e)+"\n「標準カメラで1枚」か、「写真・ドライブから選ぶ」を使ってください。")});
+  ensureConsent();
+  (function(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camFallback("この端末・ブラウザでは、アプリの中でカメラを使えません。");return}
+    msg("addMsg","info","カメラの使用の許可を求められたら、「許可」を押してください。");
+    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(st){
+      msg("addMsg","","");
+      camStream=st;var v=$("camV");v.srcObject=st;var pl=v.play();if(pl&&pl.catch)pl.catch(function(){});
+      camN=0;CAM_BACK=null;$("camCnt").textContent="0枚";$("camThumbs").innerHTML="";$("camPrev").classList.add("hide");
+      camOri(lsGet("m_ori","land"));camBackMode(null);
+      $("camBox").classList.remove("hide");document.body.style.overflow="hidden";document.body.classList.add("camOn");
+      LIVE={good:false,bad:"",quad:null,sharp:[]};clearInterval(CAM_T);CAM_T=setInterval(camTick,250);
+    }).catch(function(e){camFallback("カメラを開けませんでした（"+esc(e&&e.message?e.message:String(e))+"）。カメラの使用が許可されていないかもしれません。")});
+  })();
+}
+// カメラが使えないときは、写真を選ぶ方式に切りかえる
+function camFallback(why){
+  msg("addMsg","err",why+'<br>写真を選んで取り込めます。<div class="row" style="margin-top:8px"><button class="btn" id="fbCam">📷 標準カメラで撮る</button><button class="btn ghost" id="fbPick">🖼 写真から選ぶ</button></div>');
+  $("fbCam").onclick=function(){$("cam").click()};$("fbPick").onclick=function(){$("pick").click()};
 }
 function closeCam(){
-  autoStop();
+  autoStop();clearInterval(CAM_T);CAM_T=null;
   if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}
-  $("camV").srcObject=null;$("camBox").classList.add("hide");document.body.style.overflow="";
+  $("camV").srcObject=null;$("camBox").classList.add("hide");document.body.style.overflow="";document.body.classList.remove("camOn");
+  var qc=$("camQuad");qc.getContext("2d").clearRect(0,0,qc.width,qc.height);
   renderInbox();
   if(camN)msg("addMsg","ok",camN+"枚を撮影しました。読み取りが終わった名刺から、確認できます。");
 }
-var AUTO_ON=false,AUTO_T=null,AUTO_PREV=null,AUTO_LAST=null,AUTO_STILL=0,AUTO_HOLD=false;
+function camOri(o){
+  lsSet("m_ori",o);$("camGuide").classList.toggle("portrait",o==="port");$("camOri").textContent=o==="port"?"枠：縦":"枠：横";
+}
+$("camOri").onclick=function(){camOri(lsGet("m_ori","land")==="port"?"land":"port")};
+function camBackMode(id){
+  CAM_BACK=id;$("camShot").classList.toggle("back",!!id);
+  $("camShot").setAttribute("aria-label",id?"裏面を撮影":"撮影");
+}
+// 映像を見て、明るさ・ぼやけ・手ブレ・四隅を調べる（1秒に4回）
+function camTick(){
+  var v=$("camV");if(!v.videoWidth||!$("camPrev").classList.contains("hide"))return;
+  var g=autoSample(v),still=AUTO_PREV2&&autoDiff(g,AUTO_PREV2)<3;AUTO_PREV2=g;
+  CAM_TICK++;
+  if(CAM_TICK%2===0){
+    var q=null,quad=null;
+    try{q=Scan.quality(v);quad=Scan.detectQuad(v)}catch(e){}
+    if(q){LIVE.sharp.push(q.sharp);if(LIVE.sharp.length>16)LIVE.sharp.shift()}
+    var mx=Math.max.apply(null,LIVE.sharp.concat([0]));
+    LIVE.quad=quad;LIVE.bad=!q?"":q.luma<60?"暗すぎます。明るい場所へ移ってください":q.over>0.08?"光が反射しています。角度を少し変えてください":(q.sharp<6||(mx>12&&q.sharp<mx*0.5))?"ぼやけています。止めてピントを合わせてください":"";
+    drawQuad(v,quad);
+  }
+  LIVE.still=still;LIVE.good=!LIVE.bad&&!!LIVE.quad&&still;
+  var h=$("camHint");
+  h.className="camHint"+(LIVE.bad||!still?" warn":LIVE.good?" good":"");
+  h.textContent=CAM_BACK?(LIVE.good?"✓ 裏面をどうぞ":"裏面を枠に合わせてください"+(LIVE.bad?"（"+LIVE.bad+"）":"")):
+    LIVE.bad?LIVE.bad:!still?"手ブレしています。止めてください":LIVE.quad?"✓ 四隅が見えています。シャッターを押してください":"名刺を枠に合わせてください（四隅が見えるように）";
+  $("camGuide").classList.toggle("good",LIVE.good);
+  if(AUTO_ON&&LIVE.good&&autoFeed(g)){shot(true);h.textContent="撮りました。次の名刺を入れてください";}
+}
+var AUTO_PREV2=null;
+function drawQuad(v,quad){
+  var c=$("camQuad"),W=c.clientWidth,H=c.clientHeight;if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  var x=c.getContext("2d");x.clearRect(0,0,W,H);if(!quad)return;
+  var s=Math.max(W/v.videoWidth,H/v.videoHeight),ox=(W-v.videoWidth*s)/2,oy=(H-v.videoHeight*s)/2;
+  x.strokeStyle="#6fdc9c";x.lineWidth=4;x.beginPath();
+  quad.forEach(function(p,i){var X=ox+p[0]*s,Y=oy+p[1]*s;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.stroke();
+}
+var AUTO_ON=false,AUTO_PREV=null,AUTO_LAST=null,AUTO_STILL=0;
 function autoSample(src){
   var k=autoSample.k||(autoSample.k=document.createElement("canvas"));k.width=64;k.height=40;
-  var x=k.getContext("2d");x.drawImage(src,0,0,64,40);
+  var x=k.getContext("2d",{willReadFrequently:true});x.drawImage(src,0,0,64,40);
   var d=x.getImageData(0,0,64,40).data,g=new Array(2560);
   for(var i=0;i<2560;i++)g[i]=(d[i*4]*299+d[i*4+1]*587+d[i*4+2]*114)/1000;
   return g;
 }
 function autoDiff(a,b){var s=0;for(var i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length}
 function autoDetail(g){var s=0,n=0;for(var y=0;y<40;y++)for(var x=1;x<64;x++){s+=Math.abs(g[y*64+x]-g[y*64+x-1]);n++}return s/n}
-// 1回分の判定。撮るべきときだけ true を返す
+// 自動撮影：止まって約1秒たち、直前に撮ったものと違うときだけ true
 function autoFeed(g){
   var still=AUTO_PREV&&autoDiff(g,AUTO_PREV)<2.5;
   AUTO_PREV=g;
   AUTO_STILL=still?AUTO_STILL+1:0;
-  if(AUTO_STILL<4)return false;                 // 約1秒、止まっていない
-  if(autoDetail(g)<2.5)return false;              // 文字や絵がほとんどない（机だけ等）
-  if(AUTO_LAST&&autoDiff(g,AUTO_LAST)<8)return false; // 直前に撮ったものと同じ
+  if(AUTO_STILL<4)return false;
+  if(autoDetail(g)<2.5)return false;
+  if(AUTO_LAST&&autoDiff(g,AUTO_LAST)<8)return false;
   AUTO_LAST=g;AUTO_STILL=0;return true;
 }
 function autoStart(){
   AUTO_ON=true;AUTO_PREV=null;AUTO_LAST=null;AUTO_STILL=0;
   $("camAuto").textContent="自動撮影：入";$("camAuto").classList.add("on");$("camAuto").setAttribute("aria-pressed","true");
-  $("camHint").textContent="名刺を1枚ずつ、枠に入れて、約1秒止めてください。自動で撮ります";
-  clearInterval(AUTO_T);
-  AUTO_T=setInterval(function(){
-    var v=$("camV");if(!AUTO_ON||!v.videoWidth)return;
-    if(autoFeed(autoSample(v))){shot();var f=$("camHint");f.textContent="撮りました。次の名刺を入れてください";}
-  },250);
 }
 function autoStop(){
-  AUTO_ON=false;clearInterval(AUTO_T);AUTO_T=null;
+  AUTO_ON=false;
   var b=$("camAuto");b.textContent="自動撮影：切";b.classList.remove("on");b.setAttribute("aria-pressed","false");
-  $("camHint").textContent="名刺を枠に合わせて、シャッターを押します";
 }
 function updCam(){
   document.querySelectorAll("#camThumbs .th").forEach(function(d){
     var c=cards.filter(function(x){return x.id===d.dataset.id})[0],lb=d.querySelector(".lb");if(!c||!lb)return;
     var s=c.status==="wait"?"読取中…":c.status==="fail"?"失敗":(c.company||c.name||"読取済");
-    d.className="th"+(c.status==="fail"?" ng":c.status==="done"?" ok":"");lb.textContent=s;
+    d.className="th"+(c.status==="fail"?" ng":c.status==="done"?" ok":"");lb.textContent=s+(c.imageBack?"（裏あり）":"");
   });
 }
-function shot(){
-  var v=$("camV");if(!v.videoWidth)return;
-  var r=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),snap=document.createElement("canvas");
+function snapVideo(){
+  var v=$("camV");if(!v.videoWidth)return null;
+  var r=Math.min(1,1920/Math.max(v.videoWidth,v.videoHeight)),snap=document.createElement("canvas");
   snap.width=Math.round(v.videoWidth*r);snap.height=Math.round(v.videoHeight*r);
   snap.getContext("2d").drawImage(v,0,0,snap.width,snap.height);
   var f=$("camFlash");f.style.opacity=.8;setTimeout(function(){f.style.opacity=0},120);
-  camN++;$("camCnt").textContent=camN+"枚";
   if(navigator.vibrate)try{navigator.vibrate(20)}catch(e){}
-  setTimeout(function(){
-    var c=enqueue(snap),im=document.createElement("img");im.src=c.thumb;
-    var d=document.createElement("div");d.className="th";d.dataset.id=c.id;d.appendChild(im);
-    var lb=document.createElement("span");lb.className="lb";d.appendChild(lb);
-    var th=$("camThumbs");th.appendChild(d);updCam();while(th.children.length>8)th.removeChild(th.firstChild);
-  },0);
+  return snap;
+}
+function addThumb(c){
+  var im=document.createElement("img");im.src=c.thumb;
+  var d=document.createElement("div");d.className="th";d.dataset.id=c.id;d.appendChild(im);
+  var lb=document.createElement("span");lb.className="lb";d.appendChild(lb);
+  d.onclick=function(){camReview(c.id)};
+  var th=$("camThumbs");th.appendChild(d);updCam();while(th.children.length>8)th.removeChild(th.firstChild);
+}
+function shot(auto){
+  var snap=snapVideo();if(!snap)return;
+  if(auto&&!CAM_BACK){camN++;$("camCnt").textContent=camN+"枚";addThumb(enqueue(snap));return}
+  camPreview(snap);
+}
+// 撮ったあとの確認（使う・撮り直す・裏面も撮る）
+function camPreview(snap){
+  var P=processImage(snap),pv=$("camPrev"),back=CAM_BACK;
+  pv.innerHTML='<b style="font-size:17px">'+(back?"裏面の確認":"この写真でよいですか？")+'</b><img src="'+scale(P.fixed,1000,0.8)+'" alt="補正した名刺">'+
+    (P.warn.length?'<div class="q">⚠ '+esc(P.warn.join("・"))+'</div>':'<div style="color:#9ff0c3;font-weight:800">✓ 明るさ・ピントは大丈夫です</div>')+
+    '<div class="row"><button class="btn ghost" id="pvRe">↺ 撮り直す</button><button class="btn gold" id="pvOk">'+(back?"裏面として使う":"使う")+'</button></div>'+
+    (back?'':'<button class="btn" id="pvBack" style="width:100%;max-width:520px">使う＋裏面も撮る</button>');
+  pv.classList.remove("hide");
+  $("pvRe").onclick=function(){pv.classList.add("hide")};
+  $("pvOk").onclick=function(){
+    pv.classList.add("hide");
+    if(back){var c=cards.filter(function(x){return x.id===back})[0];camBackMode(null);if(c)attachBack(c,snap).then(updCam);toast("裏面をつけました");return}
+    camN++;$("camCnt").textContent=camN+"枚";addThumb(enqueue(snap));
+  };
+  if($("pvBack"))$("pvBack").onclick=function(){
+    pv.classList.add("hide");camN++;$("camCnt").textContent=camN+"枚";var c=enqueue(snap);addThumb(c);camBackMode(c.id);
+  };
+}
+// 撮った名刺を見直す（消して撮り直す）
+function camReview(id){
+  var c=cards.filter(function(x){return x.id===id})[0];if(!c)return;var pv=$("camPrev");
+  pv.innerHTML='<b style="font-size:17px">撮った名刺</b><img src="'+c.image+'" alt="">'+(c.imageBack?'<img src="'+c.imageBack+'" alt="裏面" style="max-height:24vh">':'')+
+    '<div class="row"><button class="btn danger" id="rvDel">消して撮り直す</button><button class="btn ghost" id="rvBack">'+(c.imageBack?"裏面を撮り直す":"裏面を撮る")+'</button></div><button class="btn" id="rvOk" style="width:100%;max-width:520px">閉じる</button>';
+  pv.classList.remove("hide");
+  $("rvOk").onclick=function(){pv.classList.add("hide")};
+  $("rvBack").onclick=function(){pv.classList.add("hide");camBackMode(id)};
+  $("rvDel").onclick=function(){
+    cards=cards.filter(function(x){return x.id!==id});delete BIG[id];QUEUE=QUEUE.filter(function(x){return x!==id});
+    dbDel(id).then(renderInbox);var t=document.querySelector('#camThumbs .th[data-id="'+id+'"]');if(t)t.remove();
+    camN=Math.max(0,camN-1);$("camCnt").textContent=camN+"枚";pv.classList.add("hide");toast("消しました。もう一度撮ってください");
+  };
 }
 $("camAuto").onclick=function(){AUTO_ON?autoStop():autoStart()};
-$("btnBurst").onclick=openCam;$("camShot").onclick=shot;$("camClose").onclick=closeCam;
+$("btnBurst").onclick=openCam;$("camShot").onclick=function(){shot(false)};$("camClose").onclick=closeCam;
 $("cam").onchange=$("pick").onchange=function(e){var fs=Array.prototype.slice.call(e.target.files);e.target.value="";if(fs.length)importFiles(fs)};
 
 function loadImg(file){return new Promise(function(res,rej){
@@ -908,8 +1206,15 @@ function cardPayload(c){
 function pushCard(c){
   var body={action:"save",card:cardPayload(c)};
   if(c.image&&!c.imageFileId)body.image=b64(c.image);
+  if(c.imageBack&&!c.imageBackFileId)body.imageBack=b64(c.imageBack);
+  if(c.removeBack)body.removeBack=1;
+  if(c.orig&&!c.origFileId)body.orig=b64(c.orig);
   return gasCall(body).then(function(j){
     c.imageFileId=j.card.imageFileId;c.updated=j.card.updated;c.created=c.created||j.card.created;c.synced=1;
+    if(j.card.imageBackFileId!==undefined)c.imageBackFileId=j.card.imageBackFileId;
+    if(j.card.origFileId!==undefined)c.origFileId=j.card.origFileId;
+    if(j.card.createdBy!==undefined)c.createdBy=j.card.createdBy;
+    delete c.removeBack;
     return dbPut(c);
   });
 }
@@ -917,6 +1222,7 @@ function syncDown(){
   if(!shared())return Promise.resolve();
   $("syncMsg").textContent="共有データを読み込み中…";
   return gasCall({action:"list"}).then(function(j){
+    if(j.me)setMe(j.me);
     var local={};cards.forEach(function(c){local[c.id]=c});
     var ids={},puts=[];
     j.cards.forEach(function(sc){
@@ -925,6 +1231,8 @@ function syncDown(){
       Object.keys(sc).forEach(function(k){c[k]=sc[k]});
       c.created=Number(sc.created)||Date.now();c.updated=Number(sc.updated)||0;
       if(old.image&&old.imageFileId===sc.imageFileId)c.image=old.image;
+      if(old.imageBack&&old.imageBackFileId===sc.imageBackFileId){c.imageBack=old.imageBack;c.thumbBack=old.thumbBack}
+      if(old.orig&&old.origFileId===sc.origFileId)c.orig=old.orig;
       puts.push(dbPut(c));
     });
     cards.forEach(function(c){if(c.synced&&!ids[c.id])puts.push(dbDel(c.id))});
@@ -1045,6 +1353,13 @@ function loadSettings(){
   $("model").value=lsGet("m_model","claude-sonnet-5-5");
   $("regs").value=getRegs().join("\n");$("mailMode").value=lsGet("m_mail","auto");$("ocrMode").value=lsGet("m_ocr","auto");$("gasUrl").value=lsGet("m_gasUrl","");$("gasToken").value=lsGet("m_gasToken","");GAS_DIRTY.u=GAS_DIRTY.t=false;tokInfo();$("gasShared").checked=lsGet("m_shared","0")==="1";
   $("cats").value=getCats().join("\n");
+  consentRender();applyRole();
+}
+function consentRender(){
+  var on=["gas","claude"].filter(function(m){return lsGet("m_consent_"+m,"")});
+  $("consentBox").innerHTML=on.length?'写真を送ることに同意済み：'+on.map(function(m){return esc(SEND_TO[m])+'（'+new Date(Number(lsGet("m_consent_"+m,"0"))).toLocaleDateString("ja-JP")+'）'}).join("、")+
+    ' <button class="chip" id="consentOff">同意を取り消す</button>':'外に写真を送る読み取り方法は、はじめて撮るときに、送ってよいか確認します。';
+  if($("consentOff"))$("consentOff").onclick=function(){["gas","claude"].forEach(function(m){localStorage.removeItem("m_consent_"+m)});consentRender();toast("取り消しました。次に撮るときに確認します")};
 }
 function lines(s){return s.split("\n").map(function(x){return x.trim()}).filter(Boolean)}
 $("mailMode").onchange=function(){lsSet("m_mail",this.value);msg("setMsg","ok","メールの開き方を保存しました。");toast("メールの開き方を保存しました")};
@@ -1056,13 +1371,15 @@ function tokInfo(){
 }
 function saveGas(){
   if(GAS_DIRTY.u||!lsGet("m_gasUrl",""))lsSet("m_gasUrl",$("gasUrl").value.trim());
-  if(GAS_DIRTY.t||!lsGet("m_gasToken",""))lsSet("m_gasToken",$("gasToken").value.trim());
+  if(GAS_DIRTY.t||!lsGet("m_gasToken","")){if($("gasToken").value.trim()!==lsGet("m_gasToken",""))localStorage.removeItem("m_me");lsSet("m_gasToken",$("gasToken").value.trim())}
   GAS_DIRTY.u=GAS_DIRTY.t=false;tokInfo();lsSet("m_shared",$("gasShared").checked?"1":"0");render()}
 $("gasUrl").addEventListener("input",function(){GAS_DIRTY.u=true});$("gasToken").addEventListener("input",function(){GAS_DIRTY.t=true});
 $("gasSaveBtn").onclick=function(){saveGas();msg("gasMsg","ok","保存しました。");toast("保存しました")};
 $("gasTest").onclick=function(){
   saveGas();msg("gasMsg","info",'<span class="spin"></span>接続を確認しています…');
-  gasCall({action:"ping"}).then(function(){msg("gasMsg","ok","接続できました。");toast("接続できました")}).catch(function(e){msg("gasMsg","err","接続できません："+esc(e.message));toast("接続できませんでした")});
+  gasCall({action:"ping"}).then(function(j){
+    if(j.me)setMe(j.me);else setMe({legacy:1,role:"admin",name:""});
+    msg("gasMsg","ok","接続できました。"+(j.me?"（"+esc(j.me.name)+"・"+esc(j.me.roleJa||"")+"）":""));toast("接続できました")}).catch(function(e){msg("gasMsg","err","接続できません："+esc(e.message));toast("接続できませんでした")});
 };
 $("gasUp").onclick=function(){
   saveGas();
@@ -1121,6 +1438,64 @@ $("impFile").onchange=function(e){
   r.readAsText(f);
 };
 
+/* ---------- 職員と権限・操作履歴（管理者だけ） ---------- */
+function roleSel(v,id){return '<select data-role="'+(id||"")+'">'+Object.keys(ROLE_JA).map(function(k){return '<option value="'+k+'"'+(k===v?" selected":"")+'>'+ROLE_JA[k]+'</option>'}).join("")+'</select>'}
+function tokenHtml(name,tok){
+  var link=setupLink(tok),svg="";
+  try{var q=qrcode(0,"M");q.addData(link);q.make();svg=q.createSvgTag(4,2)}catch(e){}
+  return '<div class="msg ok" style="margin-top:10px"><b>'+esc(name)+'さんの合言葉を発行しました</b><br>この画面を閉じると、もう表示できません（なくしたら「再発行」）。'+
+    '<div class="msg err" style="margin:8px 0">合言葉は、本人にだけ渡してください。QRコードを写真に撮って送らないでください。</div>'+
+    '<div class="qrbox">'+svg+'</div><p class="note">本人のスマホのカメラでこのQRコードを読むと、設定が入ります。</p>'+
+    '<button class="btn ghost" data-copy="'+esc(tok)+'" style="width:100%">合言葉をコピー</button><button class="btn ghost" data-close="1" style="width:100%;margin-top:6px">閉じる</button></div>';
+}
+function bindTok(box){
+  box.querySelectorAll("[data-copy]").forEach(function(b){b.onclick=function(){copyText(b.dataset.copy)}});
+  box.querySelectorAll("[data-close]").forEach(function(b){b.onclick=function(){box.innerHTML=""}});
+}
+function adminRender(){
+  var card=$("adminCard");if(!card)return;
+  var m=me(),on=shared()&&!!m&&m.role==="admin"&&!m.legacy;
+  card.classList.toggle("hide",!on);if(!on||$("adminIn").dataset.ready)return;
+  $("adminIn").dataset.ready="1";
+  $("adminIn").innerHTML='<p class="note">職員ごとに合言葉を発行し、権限を決めます。<br><b>閲覧のみ</b>：見るだけ／<b>登録</b>：見る・新しく登録・自分が登録した名刺を直す／<b>編集</b>：すべての名刺を直す／<b>管理者</b>：削除・職員の管理・操作履歴。<br>辞めた人は「停止」にすると、その合言葉は使えなくなります。</p>'+
+    '<label>名前</label><input id="nuName" placeholder="例：山田" maxlength="40"><label>権限</label>'+roleSel("register","nu")+
+    '<button class="btn" id="nuAdd" style="width:100%;margin-top:10px">合言葉を発行する</button><div id="nuOut"></div>'+
+    '<div class="row" style="margin-top:12px"><button class="btn ghost" id="usLoad">職員の一覧</button><button class="btn ghost" id="lgLoad">操作履歴</button></div><div id="usOut"></div>';
+  $("nuAdd").onclick=function(){
+    var name=$("nuName").value.trim(),role=$("adminIn").querySelector('[data-role="nu"]').value;
+    if(!name){alert("名前を入れてください");return}
+    gasCall({action:"userAdd",name:name,role:role}).then(function(j){$("nuName").value="";$("nuOut").innerHTML=tokenHtml(j.user.name,j.token);bindTok($("nuOut"))})
+      .catch(function(e){alert("発行できませんでした："+e.message)});
+  };
+  $("usLoad").onclick=usersLoad;
+  $("lgLoad").onclick=function(){
+    $("usOut").innerHTML='<p class="note">読み込み中…</p>';
+    gasCall({action:"log",limit:100}).then(function(j){
+      $("usOut").innerHTML='<h3 style="margin-top:12px">操作履歴（新しい順・100件）</h3>'+(j.log.length?'<table class="lg">'+j.log.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td><b>'+esc(r[1])+'</b><br>'+esc(r[2])+'</td><td>'+esc(r[3])+(r[5]?'<br><span class="note">'+esc(r[5])+'</span>':'')+'</td></tr>'}).join("")+'</table>':'<p class="note">まだ履歴はありません。</p>')+
+        '<p class="note">すべての履歴は、名刺データのスプレッドシートの「操作履歴」シートにあります。</p>';
+    }).catch(function(e){$("usOut").innerHTML='<p class="note">読み込めません：'+esc(e.message)+'</p>'});
+  };
+}
+function usersLoad(){
+  $("usOut").innerHTML='<p class="note">読み込み中…</p>';
+  gasCall({action:"users"}).then(function(j){
+    $("usOut").innerHTML='<h3 style="margin-top:12px">職員の一覧</h3>'+(j.users.length?j.users.map(function(u){
+      return '<div class="urow" data-id="'+esc(u.id)+'"><b>'+esc(u.name)+(u.off?' <span class="role" style="background:#fdecea;color:var(--danger)">停止中</span>':'')+'</b>'+roleSel(u.role,u.id)+
+        '<button data-act="off">'+(u.off?"再開":"停止")+'</button><button data-act="reset">合言葉を再発行</button></div>';
+    }).join(""):'<p class="note">まだ職員はいません。上で発行してください。</p>')+'<p class="note">設置者（スクリプトに書いた合言葉）は、いつも管理者です。</p><div id="rsOut"></div>';
+    $("usOut").querySelectorAll(".urow").forEach(function(row){
+      var id=row.dataset.id,u=j.users.filter(function(x){return x.id===id})[0];
+      row.querySelector("select").onchange=function(){var v=this.value;gasCall({action:"userSet",id:id,role:v}).then(function(){toast(u.name+"さんを「"+ROLE_JA[v]+"」にしました")}).catch(function(e){alert(e.message);usersLoad()})};
+      row.querySelector('[data-act="off"]').onclick=function(){
+        if(!confirm(u.name+"さんの合言葉を"+(u.off?"再開":"停止")+"します。よろしいですか？"))return;
+        gasCall({action:"userSet",id:id,off:!u.off}).then(usersLoad).catch(function(e){alert(e.message)})};
+      row.querySelector('[data-act="reset"]').onclick=function(){
+        if(!confirm(u.name+"さんの合言葉を新しくします。前の合言葉は使えなくなります。よろしいですか？"))return;
+        gasCall({action:"userReset",id:id}).then(function(r){$("rsOut").innerHTML=tokenHtml(u.name,r.token);bindTok($("rsOut"))}).catch(function(e){alert(e.message)})};
+    });
+  }).catch(function(e){$("usOut").innerHTML='<p class="note">読み込めません：'+esc(e.message)+'</p>'});
+}
+
 function reload(){return dbAll().then(function(a){
   var keep=cards.filter(function(c){return c.draft&&!a.some(function(x){return x.id===c.id})});
   cards=a.concat(keep);render();renderInbox();
@@ -1131,7 +1506,7 @@ applySetupFromHash();
 openDB().then(reload).then(function(){
   cards.forEach(function(c){if(c.draft&&c.status==="wait"){c.status="fail";c.err="中断しました。再読み取りを押してください";dbPut(c)}});
   renderInbox();
-}).then(syncDown).catch(function(){$("list").innerHTML='<div class="empty">この環境では保存機能が使えません（プライベートモードなど）。</div>'});
+}).then(function(){applyRole();return syncDown()}).then(function(){if(!me())return refreshMe()}).catch(function(){$("list").innerHTML='<div class="empty">この環境では保存機能が使えません（プライベートモードなど）。</div>'});
 </script>
 <script src="https://olive-an.github.io/olive-ai-os/a11y.js?v=3" defer></script>
 <script>if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function(){});</script>

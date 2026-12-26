@@ -4,6 +4,10 @@
  *  1. 名刺の写真を、Googleドライブの文字認識で文字にして返す（ocr）
  *  2. 名刺のデータをスプレッドシートに保存し、みんなで共有する（list / save / delete）
  *  3. 名刺の写真をドライブのフォルダに保存し、必要なときに返す（image）
+ *  4. 職員ごとの合言葉と権限（閲覧のみ／登録／編集／管理者）を管理し、操作履歴を残す（2026-12-26）
+ *     ・下の TOKEN は「設置者（管理者）」の合言葉です。職員の合言葉は、名刺アプリの「設定」→「職員と権限」で発行します。
+ *     ・職員の合言葉はこのスクリプトの中に「ハッシュ（元にもどせない形）」でだけ保存します。
+ *     ・操作履歴は、名刺データのスプレッドシートの「操作履歴」シートに残ります。
  *
  * 設置手順は同じフォルダの README.md を見てください。
  ***/
@@ -18,9 +22,23 @@ var SHEET_FILE = '名刺データ（おりーぶ庵）';
 
 // スプレッドシートの列（左から順）。名刺アプリ側の項目名と同じ並びです。
 var HEADERS = ['CardID', 'Company', 'Department', 'Title', 'Name', 'Kana', 'Postal', 'Address', 'Tel', 'Fax', 'Mobile',
-  'Email', 'Url', 'Memo', 'Category', 'Registrant', 'ImageFileId', 'Thumb', 'CreatedAt', 'UpdatedAt'];
+  'Email', 'Url', 'Memo', 'Category', 'Registrant', 'ImageFileId', 'Thumb', 'CreatedAt', 'UpdatedAt',
+  'Qr', 'ImageBackFileId', 'OrigFileId', 'CreatedBy', 'UpdatedBy'];
 var KEYS = ['id', 'company', 'department', 'title', 'name', 'kana', 'postal', 'address', 'tel', 'fax', 'mobile',
-  'email', 'url', 'memo', 'category', 'registrant', 'imageFileId', 'thumb', 'created', 'updated'];
+  'email', 'url', 'memo', 'category', 'registrant', 'imageFileId', 'thumb', 'created', 'updated',
+  'qr', 'imageBackFileId', 'origFileId', 'createdBy', 'updatedBy'];
+// 写真のIDと登録者は、ブラウザから書きかえさせない
+var SERVER_KEYS = ['imageFileId', 'imageBackFileId', 'origFileId', 'createdBy', 'updatedBy', 'created', 'updated'];
+
+/* ---------- 権限 ----------
+   viewer  ：閲覧のみ（一覧・写真を見る）
+   register：閲覧＋新しく登録（自分が登録した名刺だけ直せる）
+   editor  ：閲覧＋登録＋すべての名刺を直せる
+   admin   ：上のすべて＋削除・職員と権限の管理・操作履歴を見る */
+var ROLE_LV = { viewer: 1, register: 2, editor: 3, admin: 4 };
+var ROLE_JA = { viewer: '閲覧のみ', register: '登録', editor: '編集', admin: '管理者' };
+var NEED = { ping: 1, whoami: 1, list: 1, image: 1, ocr: 2, save: 2, 'delete': 4,
+  users: 4, userAdd: 4, userSet: 4, userReset: 4, log: 4 };
 
 function doGet() {
   return out_({ ok: true, message: '名刺アプリ 稼働中' });
@@ -44,16 +62,112 @@ function doPost(e) {
 }
 
 function handle_(req) {
-  if (req.token !== TOKEN) throw new Error('合言葉が違います');
+  var me = auth_(req.token);
+  var need = NEED[req.action];
+  if (!need) throw new Error('不明な操作です');
+  if (ROLE_LV[me.role] < need) {
+    log_(me, '拒否', req.id || '', req.action);
+    throw new Error('この操作の権限がありません（あなたの権限：' + ROLE_JA[me.role] + '）');
+  }
   switch (req.action) {
-    case 'ping': return { ok: true };
-    case 'ocr': return ocr_(req);
-    case 'list': return { ok: true, cards: list_() };
-    case 'save': return withLock_(function () { return save_(req); });
-    case 'delete': return withLock_(function () { return delete_(req); });
-    case 'image': return image_(req);
+    case 'ping': log_(me, '接続', '', ''); return { ok: true, me: pub_(me) };
+    case 'whoami': return { ok: true, me: pub_(me) };
+    case 'ocr': log_(me, '文字の読み取り', '', 'Googleの文字認識'); return ocr_(req);
+    case 'list': log_(me, '一覧を見た', '', ''); return { ok: true, cards: list_(), me: pub_(me) };
+    case 'save': return withLock_(function () { return save_(req, me); });
+    case 'delete': return withLock_(function () { return delete_(req, me); });
+    case 'image': log_(me, '写真を見た', req.cardId || '', req.side || ''); return image_(req);
+    case 'users': return { ok: true, users: usersPub_() };
+    case 'userAdd': return withLock_(function () { return userAdd_(req, me); });
+    case 'userSet': return withLock_(function () { return userSet_(req, me); });
+    case 'userReset': return withLock_(function () { return userReset_(req, me); });
+    case 'log': return { ok: true, log: logList_(req.limit) };
   }
   throw new Error('不明な操作です');
+}
+
+/* ---------- 合言葉と職員 ---------- */
+function props_() { return PropertiesService.getScriptProperties(); }
+function salt_() {
+  var p = props_(), s = p.getProperty('SALT');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('SALT', s); }
+  return s;
+}
+function hash_(t) {
+  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt_() + '|' + t, Utilities.Charset.UTF_8);
+  return b.map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join('');
+}
+function users_() { try { return JSON.parse(props_().getProperty('USERS') || '{}'); } catch (e) { return {}; } }
+function saveUsers_(u) { props_().setProperty('USERS', JSON.stringify(u)); }
+function newToken_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 32); }
+function pub_(me) { return { id: me.id, name: me.name, role: me.role, roleJa: ROLE_JA[me.role] }; }
+function auth_(token) {
+  token = String(token || '');
+  if (!token) throw new Error('合言葉が入っていません');
+  if (token === TOKEN) return { id: 'owner', name: '設置者', role: 'admin' };
+  var h = hash_(token), u = users_();
+  for (var id in u) {
+    if (u[id].hash === h) {
+      if (u[id].off) throw new Error('この合言葉は止められています。管理者に連絡してください');
+      return { id: id, name: u[id].name, role: ROLE_LV[u[id].role] ? u[id].role : 'viewer' };
+    }
+  }
+  throw new Error('合言葉が違います');
+}
+function usersPub_() {
+  var u = users_();
+  return Object.keys(u).map(function (id) {
+    return { id: id, name: u[id].name, role: u[id].role, roleJa: ROLE_JA[u[id].role], off: !!u[id].off, created: u[id].created || '' };
+  }).sort(function (a, b) { return String(a.created).localeCompare(String(b.created)); });
+}
+function cleanName_(s) { return String(s || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 40); }
+function userAdd_(req, me) {
+  var name = cleanName_(req.name), role = ROLE_LV[req.role] ? req.role : 'viewer';
+  if (!name) throw new Error('名前を入れてください');
+  var u = users_(), id = 'u' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), tok = newToken_();
+  while (u[id]) id = 'u' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+  u[id] = { name: name, role: role, hash: hash_(tok), created: String(Date.now()) };
+  saveUsers_(u);
+  log_(me, '職員を追加', '', name + '（' + ROLE_JA[role] + '）');
+  return { ok: true, user: { id: id, name: name, role: role, roleJa: ROLE_JA[role] }, token: tok };
+}
+function userSet_(req, me) {
+  var u = users_(), x = u[req.id];
+  if (!x) throw new Error('その職員は見つかりません');
+  var ch = [];
+  if (req.role && ROLE_LV[req.role] && req.role !== x.role) { ch.push('権限 ' + ROLE_JA[x.role] + '→' + ROLE_JA[req.role]); x.role = req.role; }
+  if (req.off !== undefined && !!req.off !== !!x.off) { x.off = !!req.off; ch.push(x.off ? '停止' : '再開'); }
+  if (req.name && cleanName_(req.name) !== x.name) { ch.push('名前 ' + x.name + '→' + cleanName_(req.name)); x.name = cleanName_(req.name); }
+  saveUsers_(u);
+  if (ch.length) log_(me, '職員の設定を変更', '', x.name + '：' + ch.join('、'));
+  return { ok: true };
+}
+function userReset_(req, me) {
+  var u = users_(), x = u[req.id];
+  if (!x) throw new Error('その職員は見つかりません');
+  var tok = newToken_(); x.hash = hash_(tok); x.off = false; saveUsers_(u);
+  log_(me, '合言葉を再発行', '', x.name);
+  return { ok: true, token: tok };
+}
+
+/* ---------- 操作履歴（名刺データのスプレッドシートの「操作履歴」シート） ---------- */
+var LOG_HEADERS = ['日時', '名前', '権限', '操作', '名刺ID', '内容'];
+function logSheet_() {
+  var s = ss_(), sh = s.getSheetByName('操作履歴');
+  if (!sh) { sh = s.insertSheet('操作履歴'); sh.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]); sh.setFrozenRows(1); }
+  return sh;
+}
+function log_(me, what, id, detail) {
+  try {
+    logSheet_().appendRow([Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss'),
+      me ? me.name : '', me ? ROLE_JA[me.role] : '', what, String(id || ''), String(detail || '').slice(0, 200)]);
+  } catch (e) {}
+}
+function logList_(limit) {
+  var sh = logSheet_(), last = sh.getLastRow(), n = Math.min(Math.max(1, Number(limit) || 100), 500);
+  if (last < 2) return [];
+  var from = Math.max(2, last - n + 1);
+  return sh.getRange(from, 1, last - from + 1, LOG_HEADERS.length).getDisplayValues().reverse();
 }
 
 // 隠しフレームの中に結果を書き、親の画面（名刺アプリ）へ postMessage で渡す
@@ -105,8 +219,9 @@ function cardSheet_() {
   var sh = s.getSheetByName('Cards');
   if (!sh) { sh = s.getSheets()[0]; sh.setName('Cards'); }
   // 電話番号や郵便番号の先頭の0が消えないよう、全列を文字列にする
+  if (sh.getMaxColumns() < HEADERS.length) sh.insertColumnsAfter(sh.getMaxColumns(), HEADERS.length - sh.getMaxColumns());
   sh.getRange(1, 1, sh.getMaxRows(), HEADERS.length).setNumberFormat('@');
-  if (sh.getRange(1, 1).getValue() !== HEADERS[0]) {
+  if (sh.getRange(1, 1).getValue() !== HEADERS[0] || sh.getRange(1, HEADERS.length).getValue() !== HEADERS[HEADERS.length - 1]) {
     sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
     sh.setFrozenRows(1);
   }
@@ -142,42 +257,55 @@ function list_() {
     .map(fromRow_);
 }
 
-function save_(req) {
+function putImage_(b64, name, oldId) {
+  var blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', name);
+  var file = imgFolder_().createFile(blob);
+  if (oldId) { try { DriveApp.getFileById(oldId).setTrashed(true); } catch (e) {} }
+  return file.getId();
+}
+function trash_(id) { if (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} } }
+function save_(req, me) {
   var card = req.card || {};
   if (!card.id) throw new Error('名刺のIDがありません');
   var sh = cardSheet_();
   var row = findRow_(sh, card.id);
   var cur = row ? fromRow_(sh.getRange(row, 1, 1, HEADERS.length).getValues()[0]) : {};
+  // 「登録」の権限の人は、自分が登録した名刺だけ直せる（前からある名刺で登録者が空のものは、編集以上の人だけ）
+  if (row && me.role === 'register' && cur.createdBy !== me.id) {
+    log_(me, '拒否', card.id, '他の人の名刺の編集');
+    throw new Error('この名刺を直す権限がありません（自分が登録した名刺だけ直せます）');
+  }
 
   var merged = {};
   KEYS.forEach(function (k) {
+    if (SERVER_KEYS.indexOf(k) >= 0) { merged[k] = cur[k] || ''; return; }
     merged[k] = card[k] !== undefined && card[k] !== null ? card[k] : (cur[k] !== undefined ? cur[k] : '');
   });
-  // 写真・サムネイル・写真のIDは、ブラウザ側の値で壊されないよう、ここで決める
-  merged.imageFileId = cur.imageFileId || '';
   if (!card.thumb) merged.thumb = cur.thumb || '';
-
-  if (req.image) {
-    var blob = Utilities.newBlob(Utilities.base64Decode(req.image), 'image/jpeg', 'meishi_' + card.id + '.jpg');
-    var file = imgFolder_().createFile(blob);
-    if (cur.imageFileId) { try { DriveApp.getFileById(cur.imageFileId).setTrashed(true); } catch (e) {} }
-    merged.imageFileId = file.getId();
-  }
-  if (!merged.created) merged.created = String(Date.now());
+  if (req.image) merged.imageFileId = putImage_(req.image, 'meishi_' + card.id + '.jpg', cur.imageFileId);
+  if (req.imageBack) merged.imageBackFileId = putImage_(req.imageBack, 'meishi_' + card.id + '_back.jpg', cur.imageBackFileId);
+  if (req.removeBack) { trash_(cur.imageBackFileId); merged.imageBackFileId = ''; }
+  if (req.orig) merged.origFileId = putImage_(req.orig, 'meishi_' + card.id + '_orig.jpg', cur.origFileId);
+  if (!merged.created) merged.created = String(card.created || Date.now());
+  if (!merged.createdBy) merged.createdBy = row ? '' : me.id;
+  merged.updatedBy = me.id;
   merged.updated = String(Date.now());
 
   if (row) sh.getRange(row, 1, 1, HEADERS.length).setValues([toRow_(merged)]);
   else sh.appendRow(toRow_(merged));
-  return { ok: true, card: { id: merged.id, imageFileId: merged.imageFileId, created: merged.created, updated: merged.updated } };
+  log_(me, row ? '名刺を直した' : '名刺を登録', merged.id, [merged.company, merged.name].filter(String).join(' '));
+  return { ok: true, card: { id: merged.id, imageFileId: merged.imageFileId, imageBackFileId: merged.imageBackFileId,
+    origFileId: merged.origFileId, createdBy: merged.createdBy, created: merged.created, updated: merged.updated } };
 }
 
-function delete_(req) {
+function delete_(req, me) {
   var sh = cardSheet_();
   var row = findRow_(sh, req.id);
   if (!row) return { ok: true };
   var cur = fromRow_(sh.getRange(row, 1, 1, HEADERS.length).getValues()[0]);
-  if (cur.imageFileId) { try { DriveApp.getFileById(cur.imageFileId).setTrashed(true); } catch (e) {} }
+  trash_(cur.imageFileId); trash_(cur.imageBackFileId); trash_(cur.origFileId);
   sh.deleteRow(row);
+  log_(me, '名刺を削除', req.id, [cur.company, cur.name].filter(String).join(' '));
   return { ok: true };
 }
 
