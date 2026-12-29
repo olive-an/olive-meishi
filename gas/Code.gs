@@ -5,15 +5,20 @@
  *  2. 名刺のデータをスプレッドシートに保存し、みんなで共有する（list / save / delete）
  *  3. 名刺の写真をドライブのフォルダに保存し、必要なときに返す（image）
  *  4. 職員ごとの合言葉と権限（閲覧のみ／登録／編集／管理者）を管理し、操作履歴を残す（2026-12-26）
- *     ・下の TOKEN は「設置者（管理者）」の合言葉です。職員の合言葉は、名刺アプリの「設定」→「職員と権限」で発行します。
+ *     ・設置者（管理者）の合言葉は、コードを書きかえなくても決まります。デプロイしたあと、名刺アプリで最初に
+ *       「接続テスト」を押した人の合言葉が、設置者の合言葉として（ハッシュで）登録されます（2026-12-29）。
+ *       決め直すときは「プロジェクトの設定」→「スクリプト プロパティ」の OWNER_HASH を消して、もう一度「接続テスト」。
+ *       下の TOKEN に合言葉を書いてもかまいません（書いた場合は、それも設置者の合言葉として使えます）。
+ *     ・職員の合言葉は、名刺アプリの「設定」→「職員と権限」で発行します。
  *     ・職員の合言葉はこのスクリプトの中に「ハッシュ（元にもどせない形）」でだけ保存します。
  *     ・操作履歴は、名刺データのスプレッドシートの「操作履歴」シートに残ります。
  *
  * 設置手順は同じフォルダの README.md を見てください。
  ***/
 
-// 自分たちだけの合言葉に書き換えてください（名刺アプリの設定にも同じものを入れます）
+// ふつうは書きかえなくてよい（上の説明のとおり、最初の「接続テスト」で設置者の合言葉が決まります）
 var TOKEN = 'ここを自分だけの合言葉に書き換える';
+var TOKEN_UNSET = 'ここを自分だけの' + '合言葉に書き換える';
 
 // 保存先（AI-OS2026フォルダがあればその中、なければマイドライブ直下）
 var ROOT_FOLDER = 'AI-OS2026';
@@ -52,7 +57,6 @@ function doPost(e) {
   var req = null;
   var result;
   try {
-    if (TOKEN === 'ここを自分だけの合言葉に書き換える') throw new Error('Code.gs の TOKEN（合言葉）を書き換えてください');
     req = JSON.parse(bridge ? e.parameter.payload : e.postData.contents);
     result = handle_(req);
   } catch (err) {
@@ -104,13 +108,30 @@ function pub_(me) { return { id: me.id, name: me.name, role: me.role, roleJa: RO
 function auth_(token) {
   token = String(token || '');
   if (!token) throw new Error('合言葉が入っていません');
-  if (token === TOKEN) return { id: 'owner', name: '設置者', role: 'admin' };
-  var h = hash_(token), u = users_();
+  var owner = { id: 'owner', name: '設置者', role: 'admin' };
+  if (TOKEN !== TOKEN_UNSET && token === TOKEN) return owner;
+  var h = hash_(token), oh = props_().getProperty('OWNER_HASH');
+  if (oh && oh === h) return owner;
+  var u = users_();
   for (var id in u) {
     if (u[id].hash === h) {
       if (u[id].off) throw new Error('この合言葉は止められています。管理者に連絡してください');
       return { id: id, name: u[id].name, role: ROLE_LV[u[id].role] ? u[id].role : 'viewer' };
     }
+  }
+  if (!oh && TOKEN === TOKEN_UNSET) {
+    // まだ設置者の合言葉が決まっていない：この合言葉を設置者として登録する（最初の1回だけ）
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      if (!props_().getProperty('OWNER_HASH')) {
+        if (token.length < 4) throw new Error('合言葉が短すぎます（4文字以上にしてください）');
+        props_().setProperty('OWNER_HASH', h);
+        log_(owner, '設置者の合言葉を登録', '', token.length + '文字');
+        return owner;
+      }
+    } finally { lock.releaseLock(); }
+    if (props_().getProperty('OWNER_HASH') === h) return owner;
   }
   throw new Error('合言葉が違います');
 }
